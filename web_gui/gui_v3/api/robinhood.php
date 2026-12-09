@@ -279,7 +279,11 @@ class MyAPI extends API
                 $sqlfilter = $fullfilter[0];
 
                 if (endsWith($content_requested, "_status")) {
-                    $req = $db[$CURRENT_DB]->prepare("SELECT $content_requested AS sstatus, SUM(size) AS ssize, SUM(count) AS scount FROM ACCT_STAT $sqlfilter GROUP BY $content_requested;");
+                    $status_column = get_acct_column_identifier($content_requested);
+                    if ($status_column === false)
+                        return array('error' => 'Invalid status column');
+
+                    $req = $db[$CURRENT_DB]->prepare("SELECT $status_column AS sstatus, SUM(size) AS ssize, SUM(count) AS scount FROM ACCT_STAT $sqlfilter GROUP BY $status_column;");
                     $req->execute($fullfilter[1]);
                     while($sqldata = $req->fetch(PDO::FETCH_ASSOC)) {
                         $labels[] = ($sqldata['sstatus'] == '') ? 'None': $sqldata['sstatus'];
@@ -411,6 +415,10 @@ class MyAPI extends API
 
             default:
                 if (endsWith($content_requested, "_status")) {
+                    $status_column = get_acct_column_identifier($content_requested);
+                    if ($status_column === false)
+                        return array('error' => 'Invalid status column');
+
                     $fullfilter = build_filter($this->args, array('filename'=>'name', 'uid'=>'uid', 'gid'=>'gid'), $self);
                     $sqlfilter = $fullfilter[0];
 
@@ -418,7 +426,7 @@ class MyAPI extends API
                     $columns[] = array('title' => 'Size');
                     $columns[] = array('title' => 'File Count');
                     $columnsDefs[] = array('type' => 'file-size', 'targets' => 1);
-                    $req = $db[$CURRENT_DB]->prepare("SELECT $content_requested AS sstatus, SUM(size) AS ssize, SUM(count) AS scount FROM ACCT_STAT $sqlfilter GROUP BY $content_requested;");
+                    $req = $db[$CURRENT_DB]->prepare("SELECT $status_column AS sstatus, SUM(size) AS ssize, SUM(count) AS scount FROM ACCT_STAT $sqlfilter GROUP BY $status_column;");
                     $req->execute($fullfilter[1]);
 
                     while($sqldata = $req->fetch()) {

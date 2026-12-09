@@ -74,10 +74,10 @@ function get_acct_columns($all=false) {
     global $CURRENT_DB;
     global $db;
     $final = array();
-    if (!$db[$CURRENT_DB])
+    if (empty($db[$CURRENT_DB]))
         return $final;
     $result = $db[$CURRENT_DB]->query("select column_name from information_schema.columns where table_name = 'ACCT_STAT' AND TABLE_SCHEMA = '".$DBA[$CURRENT_DB]["DB_NAME"]."';");
-    if ($result->rowCount() <1) {
+    if (!$result || $result->rowCount() <1) {
         $DB_LASTERROR = 'Something goes wrong with db schema: ACCT_STAT doesn\'t exist';
         return $final;
     }
@@ -93,6 +93,15 @@ function get_acct_columns($all=false) {
         }
     }
     return array_unique($final);
+}
+
+function get_acct_column_identifier($name) {
+    foreach (get_acct_columns(true) as $column) {
+        // MySQL column names are case-insensitive. Quote the schema's spelling.
+        if (strcasecmp($name, $column) === 0)
+            return '`'.str_replace('`', '``', $column).'`';
+    }
+    return false;
 }
 
 
