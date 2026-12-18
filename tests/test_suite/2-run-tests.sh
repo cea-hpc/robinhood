@@ -1879,6 +1879,35 @@ function mass_softrm
 	(( `wc -l deferred.1 | awk '{print $1}'`==0 )) || error "no deferred rm expected after first scan"
 	rm -f fsinfo.1 deferred.1
 
+	# Cache 'new' files after migration so the scan must not trust their status.
+	local new_file="$RH_ROOT/dir.1/file.new"
+	local archived_new_file="$RH_ROOT/dir.1/file.archived_new"
+	echo "new file" > "$new_file" || error "creating $new_file"
+	echo "archived after scan" > "$archived_new_file" || error "creating $archived_new_file"
+	$RH -f $RBH_CFG_DIR/$config_file --scan --once -l DEBUG -L rh_scan.log || error "caching new files"
+	check_db_error rh_scan.log
+
+	if (( $is_lhsm != 0 )); then
+		flush_data
+		$LFS hsm_archive "$archived_new_file" || error "archiving $archived_new_file"
+		wait_done 120 || error "Migration timeout"
+		wait_hsm_state "$archived_new_file" 0x00000009
+		# Deliberately leave the archive changelog unprocessed.
+	fi
+	$REPORT -f $RBH_CFG_DIR/$config_file --dump-status=$STATUS_MGR:new --csv -q > new_files.before || error "reporting cached new files"
+	grep -Fq "$new_file" new_files.before || error "$new_file should have cached status new"
+	grep -Fq "$archived_new_file" new_files.before || error "$archived_new_file should have cached status new"
+
+	# Save directory ids: paths may no longer be resolvable after GC.
+	local -a removed_dir_ids=()
+	local dir dir_id
+	$FIND -f $RBH_CFG_DIR/$config_file -ls > entries.before || error "listing database entries"
+	for dir in "$RH_ROOT/dir.1" "$RH_ROOT/dir.1"/subdir.*; do
+		dir_id=$(awk -v path="$dir" '$NF == path {print $1}' entries.before)
+		[[ -n "$dir_id" ]] || error "$dir should be in the main table before removal"
+		removed_dir_ids+=("$dir_id")
+	done
+
 	# removing some files
         echo "4-Removing files in $RH_ROOT/dir.1..."
 	rm -rf "$RH_ROOT/dir.1" || error "removing files in $RH_ROOT/dir.1"
@@ -1896,15 +1925,28 @@ function mass_softrm
 	$REPORT -f $RBH_CFG_DIR/$config_file --status-info $STATUS_MGR --csv -q --count-min=1 | grep -v ' dir,' > fsinfo.2
 	cat fsinfo.2
 	$REPORT -f $RBH_CFG_DIR/$config_file --deferred-rm --csv -q > deferred.2
-	# 100 files were in the removed directory
+	# 100 archived files and 2 files with cached status new were removed.
 	(( `wc -l fsinfo.2 | awk '{print $1}'` == 1 )) || error "a single file status is expected after data migration"
 	status=`cat fsinfo.2 | cut -d "," -f 1 | tr -d ' '`
 	nb=`cat fsinfo.2 | grep synchro | cut -d "," -f 3 | tr -d ' '`
 	[[ "$status" == "synchro" ]] || error "status expected after data migration: synchro, got $status"
 	(( $nb == $entries - 100 )) || error $(($entries - 100)) " entries expected, got $nb"
 	nb=`wc -l deferred.2 | awk '{print $1}'`
-	((expect=100 + $nbsubdirs + 1))
+	if (( $is_lhsm != 0 )); then
+		# LHSM only queues files, including files with cached status new.
+		expect=102
+	else
+		((expect=102 + $nbsubdirs + 1))
+	fi
 	(( $nb == $expect )) || error "$expect deferred rm expected after first scan, got $nb"
+	grep -Fq "$new_file" deferred.2 || error "$new_file should be in SOFTRM despite cached status new"
+	grep -Fq "$archived_new_file" deferred.2 || error "$archived_new_file should be in SOFTRM despite cached status new"
+	$FIND -f $RBH_CFG_DIR/$config_file -ls > entries.after || error "listing database entries after removal"
+	awk '{print $1}' entries.after > ids.after
+	for dir_id in "${removed_dir_ids[@]}"; do
+		grep -Fxq "$dir_id" ids.after && error "deleted directory $dir_id remains in the main table"
+	done
+	rm -f new_files.before entries.before entries.after ids.after
 	rm -f fsinfo.2 deferred.2
 
 }
