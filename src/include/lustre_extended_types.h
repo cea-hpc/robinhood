@@ -45,6 +45,15 @@
 #include <lustre/lustreapi.h>
 #endif
 
+/*
+ * Lustre's headers define a lowercase "fallthrough" macro which collides
+ * with GLib's g_macro__has_attribute(fallthrough) check in gmacros.h.
+ * The project does not use this macro, so remove it before including GLib.
+ */
+#ifdef fallthrough
+#undef fallthrough
+#endif
+
 #ifndef LOV_MAX_STRIPE_COUNT
 /* in old lustre versions, this is not defined in lustre_user.h */
 #define LOV_MAX_STRIPE_COUNT 160
