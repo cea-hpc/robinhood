@@ -155,9 +155,13 @@ static inline void check_sort(const lmgr_sort_type_t *p_sort_type,
         *t_sort = T_MAIN;
     else if (is_annex_field(p_sort_type->attr_index))
         *t_sort = T_ANNEX;
-    else if (field_infos[p_sort_type->attr_index].db_type == DB_STRIPE_INFO)
+    else if (p_sort_type->attr_index < ATTR_COUNT
+             && field_infos[p_sort_type->attr_index].db_type
+                                                == DB_STRIPE_INFO)
         *t_sort = T_STRIPE_INFO;
-    else if (field_infos[p_sort_type->attr_index].db_type == DB_STRIPE_ITEMS) {
+    else if (p_sort_type->attr_index < ATTR_COUNT
+             && field_infos[p_sort_type->attr_index].db_type
+                                                == DB_STRIPE_ITEMS) {
         *t_sort = T_STRIPE_ITEMS;
         *distinct = true;
     } else if (is_dirattr(p_sort_type->attr_index))
