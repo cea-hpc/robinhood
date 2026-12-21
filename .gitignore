@@ -1,6 +1,7 @@
 .deps
 .libs
 .dirstamp
+.qwen
 Makefile.in
 Makefile
 *.o
