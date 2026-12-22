@@ -1927,8 +1927,10 @@ int EntryProc_rm_old_entries(struct entry_proc_op_t *p_op, lmgr_t *lmgr)
 
         /* remove entries listed in previous scans */
         if (has_deletion_policy())
-            /* @TODO fix for dirs */
-            rc = ListMgr_MassSoftRemove(lmgr, &filter, time(NULL), cb);
+            rc = ListMgr_MassSoftRemove(lmgr, &filter, time(NULL), cb,
+                                        softrm_filter_for_mass_rm,
+                                        (attr_mask_t){.std = ATTR_MASK_type},
+                                        NULL);
         else
             rc = ListMgr_MassRemove(lmgr, &filter, cb);
 
