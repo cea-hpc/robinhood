@@ -2,22 +2,17 @@
 
 dir=$(dirname $(readlink -m $0))
 
-opt=""
-
 function check_file
 {
-	exec git diff --cached --format=email $1 |
+	git diff --cached --format=email -- "$1" |
 		$dir/checkpatch.pl --patch --no-tree -q -
 }
 
-if [ "$1" ]; then
-    cmd="cat $1"
-    opt="--cached"
-else
-    cmd="git status"
-fi
-for f in $($cmd | grep -E 'added:|modified:|new file:' | cut -d ':' -f 2 | tr -d " "); do
-    check_file $f
-done
+# Hooks run from the top of the work tree, but the status block of the
+# commit message (when committing from a subdirectory) lists paths relative
+# to the caller's directory: take the staged paths from git instead.
+while IFS= read -r f; do
+	check_file "$f"
+done < <(git diff --cached --name-only)
 
 exit 0
