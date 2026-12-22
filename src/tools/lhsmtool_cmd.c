@@ -72,9 +72,9 @@
 #include <sys/xattr.h>
 #include <sys/syscall.h>
 #include <sys/types.h>
+#include <glib.h>
 #include <lustre/lustreapi.h>
 
-#include <glib.h>
 
 
 /* Progress reporting period */
